@@ -1,0 +1,27 @@
+{
+  "name": "x402-buyer-loop-starter",
+  "version": "0.1.0",
+  "description": "MIT starter for a capped x402 buyer loop: free discovery from the x402search.com index, then one paid call under hard spend caps.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "probe": "node examples/discover-and-probe.mjs",
+    "loop": "node examples/capped-buyer-loop.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mechatomic1-design/x402-buyer-loop-starter.git"
+  },
+  "keywords": [
+    "x402",
+    "agent-payments",
+    "usdc",
+    "buyer-loop",
+    "spend-cap"
+  ]
+}
