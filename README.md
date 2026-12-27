@@ -262,6 +262,11 @@ The free x402search.com index can be filtered by the agent wallet you use. Compa
 
 Protocol filter: `protocol=x402`, `protocol=mpp`, or `protocol=dual` on `https://x402search.com/api/v1/index`.
 
+## Included skill
+
+This repository includes the MIT-licensed [skills/x402search](skills/x402search/SKILL.md) skill for x402/MPP endpoint discovery and pre-flight checks.
+Install it directly from this repo by copying the `skills/x402search` folder into your agent's skills directory.
+
 ## License
 
 MIT. See `LICENSE`. Copyright (c) 2026 Overload Studio.
