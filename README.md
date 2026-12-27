@@ -246,6 +246,22 @@ Compatibility warning: in `2.0.0-alpha.1`, the payment client reads `maxAmountRe
 
 Discovery stays free: fetch `https://x402search.com/api/v1/index`, or use the source-install MCP server, before `PAY_FOR_SERVICE`.
 
+## Compatible agent wallets
+
+Agent instructions: [AGENTS.md](AGENTS.md).
+
+The free x402search.com index can be filtered by the agent wallet you use. Compatibility is derived from each endpoint's recorded networks.
+
+| Wallet | Filter | Recipes |
+|---|---|---|
+| Privy Server Wallets | `wallet=privy` | [recipes/privy-server-wallets.md](recipes/privy-server-wallets.md) |
+| Binance Agentic Wallet (`baw`) | `wallet=binance-baw` | [recipes/binance-agentic-wallet.md](recipes/binance-agentic-wallet.md) |
+| Open Wallet Standard (OWS) | `wallet=ows` | [recipes/open-wallet-standard.md](recipes/open-wallet-standard.md) |
+| Coinbase Agentic Wallet | `wallet=coinbase` | [recipes/coinbase-agentic-wallet.md](recipes/coinbase-agentic-wallet.md) |
+| Stellar x402 (OpenZeppelin) | `wallet=stellar-oz` | — |
+
+Protocol filter: `protocol=x402`, `protocol=mpp`, or `protocol=dual` on `https://x402search.com/api/v1/index`.
+
 ## License
 
 MIT. See `LICENSE`. Copyright (c) 2026 Overload Studio.
