@@ -1,15 +1,22 @@
 # x402 buyer-loop starter
 
-MIT-licensed starter for a two-step buyer loop:
+Discover live-verified x402 endpoints free on x402search.com, inspect the HTTP 402 challenge, and run one spend-capped paid call across 8 mainnet rails.
 
-1. Discover a pay-per-call API for free from the x402search.com index.
-2. Make one paid x402 call, under a hard spend cap.
+Zero API keys, zero accounts, and zero subscriptions. Built as a minimal MIT starter for autonomous agents that need a repeatable discover -> verify -> pay loop with a hard per-call spend cap.
 
 Repository: https://github.com/mechatomic1-design/x402-buyer-loop-starter
 
-This starter does not require an account or an API key. Payment is an x402 HTTP 402 challenge settled in USDC, or in RLUSD on XRPL.
-
 The examples in this repository stop at the HTTP 402 response. Running them, and running `npm test`, sends no payment and spends nothing.
+
+x402search.com is independent of x402search.xyz. The npm and PyPI packages named `x402search-mcp` belong to x402search.xyz, not to this project.
+
+## The 3-step loop
+
+1. **Free discovery.** Read the free index at `GET https://x402search.com/api/v1/index`. Do not use `GET https://x402search.com/api/v1/search` for discovery: that route costs $0.01 per call.
+2. **Optional trust check.** Before paying an unfamiliar endpoint, `GET https://x402search.com/api/v1/trust-check?url=<https endpoint>` ($0.01, all 8 rails) returns a 0-100 trust score, grade, live latency, HTTP 402 schema validity, rail breakdown and safety warnings. Unsafe or invalid URLs are rejected before the payment challenge, so they are never charged.
+3. **One capped paid call.** Send an unpaid GET to the route you selected, read the HTTP 402 `accepts` list, and pay at most once, only if the quoted price is within the $0.05 per-call cap.
+
+Live index snapshot checked 2026-12-28: 1,570 endpoints indexed, 1,499 live-verified HTTP 402. "Live-verified" means a read-only GET returned a parseable HTTP 402. Re-read the live 402 before paying.
 
 ## Quick start
 
@@ -33,19 +40,9 @@ node examples/capped-buyer-loop.mjs carrier
 | `src/x402.mjs` | Reads a 402 body or `PAYMENT-REQUIRED` header and converts each rail's `amount` to USD. |
 | `test/starter.test.mjs` | `npm test`. |
 
-## The loop
+Override the defaults with `MAX_USD_PER_CALL` and `MAX_PAID_CALLS_PER_RUN` when running the examples.
 
-### Step 1 — free discovery
-
-Use a free index route. Do not use `GET https://x402search.com/api/v1/search` for discovery: that route costs $0.01 USDC per call.
-
-Free routes:
-
-- `GET https://x402search.com/api/v1/index` — full index JSON
-- `GET https://x402search.com/api/v1/stats` — index totals
-- `https://x402search.com/llms.txt`
-
-Or install the MCP server from source. It uses only the free index and stats routes, and it never sends a payment.
+The read-only MCP server is a separate source install. It uses only the free index and stats routes, and it never sends a payment.
 
 ```bash
 git clone https://github.com/mechatomic1-design/x402search-mcp.git
@@ -57,58 +54,9 @@ node dist/index.js
 
 Requires Node.js 20 or newer. Tools: `search_x402_apis`, `list_x402_categories`, `get_x402_endpoint`, `get_x402_stats`.
 
-x402search.com is not x402search.xyz. They are separate projects. This MCP server is installed from source and is not the npm or PyPI package named `x402search-mcp`. Those packages belong to x402search.xyz.
+## Supported rails and wallets
 
-Snapshot dated 2026-12-24: 1,554 endpoints indexed, 1,483 live-verified. "Live-verified" means a read-only GET returned a parseable HTTP 402. Re-read the live 402 before paying.
-
-### Step 2 — one paid call, capped
-
-Pick one route from the Overload Studio Physical-World Agent Data API. Confirm the price in the 402 response before signing.
-
-| Route | Price | Example |
-|---|---|---|
-| `GET https://pw-agent-data-api.mechatomic1.workers.dev/api/v1/global-permits` | $0.05 USDC | `?city=panama-city` |
-| `GET https://pw-agent-data-api.mechatomic1.workers.dev/api/v1/carrier-trust` | $0.05 USDC | `?dot=2979171` |
-| `GET https://pw-agent-data-api.mechatomic1.workers.dev/api/v1/vechain/proof-of-check` | $0.05 USDC | `?type=carrier&dot=2979171` |
-
-Parameters:
-
-- Global Building Permits: optional `city`, `country`, `region`, `limit` (1 to 50). Free city list: `GET /api/v1/global-permits/cities`.
-- FMCSA Carrier Trust: at least one of `dot`, `mc`, or `name`. Optional `state`, and `limit` (1 to 10) for a name search.
-- VeChain Mainnet Proof-of-Check: required `type` of `recall` or `carrier`, plus `query`, `dot`, or `vin`. After payment settles, the response includes `anchored_on_chain`, `anchor_tx_id`, and `explorer_url`.
-
-Related paid routes on the same host, not required for this loop:
-
-- `GET /api/v1/vechain/provenance` — $0.02 USDC. At least one of `tx`, `block`, or `address`.
-- `GET /api/v1/stellar/rwa-check` — $0.03 USDC. `asset=<preset>`, or `code` and `issuer`. Free preset catalog: `GET /api/v1/stellar/rwa-assets`.
-
-The API validates parameters before it returns a 402. Invalid requests (400), unknown routes (404), and upstream failures (502) are not challenged for payment.
-
-Free service description: `https://pw-agent-data-api.mechatomic1.workers.dev/llms.txt` and `/openapi.json`.
-
-## Spend caps
-
-Set both caps in the caller, before any payment is signed. Do not rely on the model to stay inside a budget.
-
-- Per call: reject the payment if the 402 amount is above $0.05 USDC. The three routes above are $0.05. If you add Provenance ($0.02) or Stellar RWA check ($0.03), keep the per-call cap at the highest price you intend to pay, and no higher.
-- Per run: allow one paid call. Stop after it succeeds or fails. Do not retry a paid call in a loop.
-- Pay only a URL you selected from the free index, on a host you expect.
-- If the 402 lists a price above the cap, stop and return the 402. Do not pay.
-
-`src/spend-caps.mjs` implements these rules. A paid-call slot is reserved before signing, so a failed payment still uses up the one call allowed in that run. A missing or unreadable price is refused.
-
-```js
-import { SpendGuard } from "./src/spend-caps.mjs";
-
-const guard = new SpendGuard({ maxUsdPerCall: 0.05, maxPaidCallsPerRun: 1 });
-guard.reservePaidCall(priceFromThe402); // throws if over the cap or if a paid call was already used
-```
-
-Override the defaults with `MAX_USD_PER_CALL` and `MAX_PAID_CALLS_PER_RUN` when running the examples.
-
-## Payment rails
-
-As of 2026-12-26, unpaid 402 responses from these routes list eight mainnet rails. The response is x402 version 2, scheme `exact`.
+As of 2026-12-26, unpaid 402 responses from the Overload Studio routes list eight mainnet rails. The response is x402 version 2, scheme `exact`.
 
 | Rail | Network | Asset | `amount` for $0.05 |
 |---|---|---|---|
@@ -123,11 +71,80 @@ As of 2026-12-26, unpaid 402 responses from these routes list eight mainnet rail
 
 The six EVM and Solana USDC rails settle through the PayAI facilitator. XRPL RLUSD settles through the t54 XRPL facilitator. Stellar USDC settles through the OpenZeppelin facilitator.
 
+SignalCheck (`POST https://signalcheck.overloadstudio.ca/x402/v1/lookup`, $0.005) settles on Base only. The other Overload Studio paid routes accept all 8 rails.
+
 Notes for buyers:
 
 - The `amount` field is not in the same units on every rail. `src/x402.mjs` converts each rail to USD before the cap check. An unknown network is treated as an unreadable price and refused.
 - On BNB Smart Chain, Binance-Peg USDC uses Permit2, so a paying agent makes a one-time approval before its first BNB payment.
 - Read `accepts` on the 402 you receive. Do not assume a rail that is not listed there.
+
+Compatible agent wallets, filtered on the free index:
+
+| Wallet | Filter | Recipes |
+|---|---|---|
+| Privy Server Wallets | `wallet=privy` | [recipes/privy-server-wallets.md](recipes/privy-server-wallets.md) |
+| Binance Agentic Wallet (`baw`) | `wallet=binance-baw` | [recipes/binance-agentic-wallet.md](recipes/binance-agentic-wallet.md) |
+| Open Wallet Standard (OWS) | `wallet=ows` | [recipes/open-wallet-standard.md](recipes/open-wallet-standard.md) |
+| Coinbase Agentic Wallet | `wallet=coinbase` | [recipes/coinbase-agentic-wallet.md](recipes/coinbase-agentic-wallet.md) |
+| Stellar x402 (OpenZeppelin) | `wallet=stellar-oz` | — |
+
+Protocol filter: `protocol=x402`, `protocol=mpp`, or `protocol=dual` on `https://x402search.com/api/v1/index`. Agent instructions: [AGENTS.md](AGENTS.md).
+
+## Four example calls
+
+These unpaid GETs were checked live on 2026-12-28 and each returned HTTP 402. They spend nothing until a signer pays. One call from each catalog pillar:
+
+```bash
+# 1. Endpoint & Contact Trust — Endpoint Trust Oracle, $0.01, 8 rails
+curl -i 'https://x402search.com/api/v1/trust-check?url=https%3A%2F%2Fpw-agent-data-api.mechatomic1.workers.dev%2Fapi%2Fv1%2Fglobal-permits%3Fcity%3Dpanama-city'
+
+# 2. Compliance, Entity & Commerce — OFAC sanctions screening, $0.05, 8 rails
+curl -i 'https://os-agent-data-api.mechatomic1.workers.dev/api/v1/ofac-sanctions?name=banco%20nacional%20de%20cuba&limit=5'
+
+# 3. On-Chain Risk & Proof — VeChain Mainnet Proof-of-Check, $0.05, 8 rails
+curl -i 'https://pw-agent-data-api.mechatomic1.workers.dev/api/v1/vechain/proof-of-check?type=carrier&dot=2979171'
+
+# 4. Physical-World Operations & Hazards — Global Building Permits, $0.05, 8 rails
+curl -i 'https://pw-agent-data-api.mechatomic1.workers.dev/api/v1/global-permits?city=panama-city'
+```
+
+The built-in examples still target the Physical-World host only: `node examples/discover-and-probe.mjs permits`, `carrier`, or `proof-of-check`.
+
+Related routes, not required for the loop:
+
+- `GET https://os-agent-data-api.mechatomic1.workers.dev/api/v1/domain-intel?domain=example.com` — $0.02, Endpoint & Contact Trust.
+- `GET https://pw-agent-data-api.mechatomic1.workers.dev/api/v1/carrier-trust?dot=2979171` — $0.05, FMCSA Carrier Trust.
+- `GET https://pw-agent-data-api.mechatomic1.workers.dev/api/v1/stellar/rwa-check?asset=USDC` — $0.03, Stellar token/RWA risk.
+
+The APIs validate parameters before they return a 402. Invalid requests (400), unknown routes (404), and upstream failures (502) are not challenged for payment.
+
+## Hard safety defaults
+
+- Per call: reject the payment if the 402 amount is above **$0.05**. `SpendGuard` defaults to `maxUsdPerCall: 0.05`.
+- Per run: allow **1 paid call**. Stop after it succeeds or fails. Do not retry a paid call in a loop. A paid-call slot is reserved before signing, so a failed payment still uses up the one call allowed in that run.
+- Reject invalid URLs before any payment. The starter pays only a URL selected from the free index, on the expected `https` host. A missing or unreadable price is refused.
+- If the 402 lists a price above the cap, stop and return the 402. Do not pay.
+
+## Spend caps
+
+Set both caps in the caller, before any payment is signed. Do not rely on the model to stay inside a budget.
+
+- Per call: reject the payment if the 402 amount is above $0.05 USDC. The example paid routes in this README are $0.05 or less. If you add Provenance ($0.02) or Stellar RWA check ($0.03), keep the per-call cap at the highest price you intend to pay, and no higher.
+- Per run: allow one paid call. Stop after it succeeds or fails. Do not retry a paid call in a loop.
+- Pay only a URL you selected from the free index, on a host you expect.
+- If the 402 lists a price above the cap, stop and return the 402. Do not pay.
+
+`src/spend-caps.mjs` implements these rules. A paid-call slot is reserved before signing, so a failed payment still uses up the one call allowed in that run. A missing or unreadable price is refused.
+
+```js
+import { SpendGuard } from "./src/spend-caps.mjs";
+
+const guard = new SpendGuard({ maxUsdPerCall: 0.05, maxPaidCallsPerRun: 1 });
+guard.reservePaidCall(priceFromThe402); // throws if over the cap or if a paid call was already used
+```
+
+Override the defaults with `MAX_USD_PER_CALL` and `MAX_PAID_CALLS_PER_RUN` when running the examples.
 
 ## Plugging in a payment client
 
@@ -245,22 +262,6 @@ For this loop, set `X402_MAX_PAYMENT_USD=0.05` and `X402_MAX_TOTAL_USD=0.05` bef
 Compatibility warning: in `2.0.0-alpha.1`, the payment client reads `maxAmountRequired`, signs an ERC-2612 Permit, marks the scheme `upto`, and retries with an `X-PAYMENT` header. The live 402 from the routes above is x402 version 2, scheme `exact`, and uses the field `amount`. A successful paid call from this plugin to these routes has not been verified. Test with a capped wallet before relying on it. Until that test passes, use a v2 `exact` client.
 
 Discovery stays free: fetch `https://x402search.com/api/v1/index`, or use the source-install MCP server, before `PAY_FOR_SERVICE`.
-
-## Compatible agent wallets
-
-Agent instructions: [AGENTS.md](AGENTS.md).
-
-The free x402search.com index can be filtered by the agent wallet you use. Compatibility is derived from each endpoint's recorded networks.
-
-| Wallet | Filter | Recipes |
-|---|---|---|
-| Privy Server Wallets | `wallet=privy` | [recipes/privy-server-wallets.md](recipes/privy-server-wallets.md) |
-| Binance Agentic Wallet (`baw`) | `wallet=binance-baw` | [recipes/binance-agentic-wallet.md](recipes/binance-agentic-wallet.md) |
-| Open Wallet Standard (OWS) | `wallet=ows` | [recipes/open-wallet-standard.md](recipes/open-wallet-standard.md) |
-| Coinbase Agentic Wallet | `wallet=coinbase` | [recipes/coinbase-agentic-wallet.md](recipes/coinbase-agentic-wallet.md) |
-| Stellar x402 (OpenZeppelin) | `wallet=stellar-oz` | — |
-
-Protocol filter: `protocol=x402`, `protocol=mpp`, or `protocol=dual` on `https://x402search.com/api/v1/index`.
 
 ## Included skill
 
